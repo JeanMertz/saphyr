@@ -279,11 +279,21 @@ impl<'a> YamlEmitter<'a> {
     }
 
     fn emit_literal_block(&mut self, v: &str) -> EmitResult {
-        let ends_with_newline = v.ends_with('\n');
-        if ends_with_newline {
-            self.writer.write_str("|")?;
-        } else {
-            self.writer.write_str("|-")?;
+        let mut ends_with_newlines_count = 0;
+        let mut remainder = v;
+
+        while let Some(s) = remainder.strip_suffix('\n') {
+            ends_with_newlines_count += 1;
+            remainder = s;
+            if let Some(s) = remainder.strip_suffix('\r') {
+                remainder = s;
+            }
+        }
+
+        match ends_with_newlines_count {
+            0 => self.writer.write_str("|-")?,
+            1 => self.writer.write_str("|")?,
+            _ => self.writer.write_str("|+")?,
         }
 
         self.level += 1;
