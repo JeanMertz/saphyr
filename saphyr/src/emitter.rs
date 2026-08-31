@@ -290,10 +290,20 @@ impl<'a> YamlEmitter<'a> {
             }
         }
 
+        self.writer.write_str("|")?;
+
+        // An explicit indentation indicator is required when the content indent
+        // cannot be detected: the first non-empty line starts with a space, or a
+        // leading blank line carries spaces. Without it a parser takes the deeper
+        // line as the block's indentation and the rest of the document is garbage.
+        if needs_indent_indicator(v) {
+            write!(self.writer, "{}", self.best_indent)?;
+        }
+
         match ends_with_newlines_count {
-            0 => self.writer.write_str("|-")?,
-            1 => self.writer.write_str("|")?,
-            _ => self.writer.write_str("|+")?,
+            0 => self.writer.write_str("-")?,
+            1 => {}
+            _ => self.writer.write_str("+")?,
         }
 
         self.level += 1;
@@ -464,6 +474,21 @@ fn need_quotes(string: &str) -> bool {
         || string.starts_with("0x")
         || string.parse::<i64>().is_ok()
         || string.parse::<f64>().is_ok()
+}
+
+fn needs_indent_indicator(v: &str) -> bool {
+    for line in v.lines() {
+        if line.is_empty() {
+            continue;
+        }
+        // A leading whitespace-only line is emitted deeper than the content
+        // indent, which defeats detection.
+        if line.trim().is_empty() {
+            return true;
+        }
+        return line.starts_with(' ');
+    }
+    false
 }
 
 #[cfg(test)]
